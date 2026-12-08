@@ -36,9 +36,21 @@ jobs:
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.9   # only used to regenerate the wrapper if it is missing
 
-      - name: Make gradlew executable
-        run: chmod +x gradlew
+      - name: Ensure Gradle wrapper exists
+        run: |
+          if [ ! -f gradle/wrapper/gradle-wrapper.jar ]; then
+            echo "gradle-wrapper.jar missing - regenerating"
+            VERSION=""
+            if [ -f gradle/wrapper/gradle-wrapper.properties ]; then
+              VERSION=$(grep distributionUrl gradle/wrapper/gradle-wrapper.properties | sed -E 's/.*gradle-([0-9.]+)-.*/\1/')
+            fi
+            VERSION=${VERSION:-8.9}
+            gradle wrapper --gradle-version "$VERSION"
+          fi
+          chmod +x gradlew
 
       - name: Lint
         run: ./gradlew --no-daemon lintDebug
