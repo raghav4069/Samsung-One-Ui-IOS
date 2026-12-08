@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<incidents format="6" by="lint 8.3.2" type="partial_results">
+    <map id="UnsafeIntentLaunch">
+            <map id="unprotected">
+                <entry
+                    name="com.raghav.oneui95.SettingsActivity"
+                    boolean="true"/>
+                <entry
+                    name="com.raghav.oneui95.MainActivity"
+                    boolean="true"/>
+            </map>
+    </map>
+    <map id="UnsafeImplicitIntentLaunch">
+            <map id="actionsSent">
+                    <map id="android.settings.SETTINGS (used to start an activity)">
+                        <location id="0"
+                            file="${:app*debug*MAIN*sourceProvider*0*javaDir*0}/com/raghav/oneui95/Sys.java"
+                            line="26"
+                            column="28"
+                            startOffset="850"
+                            endLine="26"
+                            endColumn="64"
+                            endOffset="886"/>
+                    </map>
+            </map>
+    </map>
+    <map id="UnusedResources">
+        <location id="R.drawable.ic_close"
+            file="${:app*debug*MAIN*sourceProvider*0*resDir*0}/drawable/ic_close.xml"
+            line="1"
+            column="1"
+            startOffset="0"
+            endLine="4"
+            endColumn="10"
+            endOffset="343"/>
+        <location id="R.drawable.ic_phone"
+            file="${:app*debug*MAIN*sourceProvider*0*resDir*0}/drawable/ic_phone.xml"
+            line="1"
+            column="1"
+            startOffset="0"
+            endLine="4"
+            endColumn="10"
+            endOffset="532"/>
+        <entry
+            name="model"
+            string="color[ic_bg(U)],drawable[ic_airplane(U),ic_apps(U),ic_back(U),ic_battery(U),ic_bell(U),ic_bluetooth(U),ic_brightness(U),ic_check(U),ic_chevron(U),ic_close(D),ic_data(U),ic_flash(U),ic_home(U),ic_info(U),ic_launcher_foreground(U),ic_lock(U),ic_moon(U),ic_palette(U),ic_phone(D),ic_rotate(U),ic_search(U),ic_settings(U),ic_volume(U),ic_wifi(U)],mipmap[ic_launcher(U)],string[app_name(U),setup_label(U),settings_label(U)],style[Theme_Page(U),Theme_Launcher(U)];19^0^f;;;"/>
+    </map>
+
+</incidents>
