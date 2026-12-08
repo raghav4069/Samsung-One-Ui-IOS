@@ -109,6 +109,7 @@ public class SettingsActivity extends Activity {
         switch (pg) {
             case "connections": return "Connections";
             case "display": return "Display & brightness";
+            case "navigation": return "Navigation & panel";
             case "wallpaper": return "Wallpaper & themes";
             case "sound": return "Sound & vibration";
             case "notifications": return "Notifications";
@@ -126,6 +127,7 @@ public class SettingsActivity extends Activity {
         switch (page) {
             case "connections": pageConnections(b); break;
             case "display": pageDisplay(b); break;
+            case "navigation": pageNavigation(b); break;
             case "wallpaper": pageWallpaper(b); break;
             case "sound": pageSound(b); break;
             case "notifications": pageNotifications(b); break;
@@ -142,6 +144,7 @@ public class SettingsActivity extends Activity {
         LinearLayout c = card(b);
         cat(c, R.drawable.ic_wifi, "Connections", "Wi-Fi · Bluetooth · Mobile network", "connections");
         cat(c, R.drawable.ic_brightness, "Display & brightness", p.dark ? "Dark mode on" : "Light mode", "display");
+        cat(c, R.drawable.ic_home, "Navigation & panel", Prefs.appleNav(this) ? "Apple style · glass panel" : "Classic Android", "navigation");
         cat(c, R.drawable.ic_palette, "Wallpaper & themes", Palette.ACCENT_NAMES[Prefs.accent(this)] + " accent", "wallpaper");
         c = card(b);
         cat(c, R.drawable.ic_volume, "Sound & vibration", "Volume · system sound settings", "sound");
@@ -336,7 +339,53 @@ public class SettingsActivity extends Activity {
         });
     }
 
+    private void pageNavigation(LinearLayout b) {
+        LinearLayout t = card(b);
+        t.setPadding(p.dp(16), p.dp(14), p.dp(16), p.dp(16));
+        t.addView(Ui.text(this, "Navigation style", 15, p.text, true));
+        LinearLayout modes = new LinearLayout(this);
+        modes.setPadding(0, p.dp(10), 0, p.dp(8));
+        String[] names = {"Apple (default)", "Classic"};
+        for (int i = 0; i < names.length; i++) {
+            final int m = i;
+            boolean sel = Prefs.navStyle(this) == i;
+            TextView ch = Ui.text(this, names[i], 14, sel ? p.onAccent : p.text, true);
+            ch.setGravity(Gravity.CENTER);
+            ch.setBackground(sel ? p.accentFill(20) : p.fill(p.chip, 20));
+            ch.setOnClickListener(v -> { Prefs.setNavStyle(this, m); render(false); });
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, p.dp(40), 1f);
+            lp.setMargins(p.dp(3), 0, p.dp(3), 0);
+            modes.addView(ch, lp);
+        }
+        t.addView(modes);
+        TextView d = Ui.text(this, Prefs.appleNav(this)
+                ? "Glass home indicator at the bottom: swipe up to go home or open the app library. Swipe right from the left edge to go back. The Android navigation buttons are hidden on the home screen (swipe up from the very bottom edge to bring them back for a moment)."
+                : "The usual Android navigation buttons stay visible on the home screen.", 12.5f, p.text2, false);
+        d.setLineSpacing(p.dp(2), 1f);
+        t.addView(d);
+
+        LinearLayout c = card(b);
+        Switch rs = sw(Prefs.replaceShade(this));
+        rs.setOnCheckedChangeListener((v, on) -> Prefs.setReplaceShade(this, on));
+        row(c, R.drawable.ic_bell, "Replace Samsung quick panel", "Pulling down the system panel opens the glass panel instead", rs, null);
+        TextView n = Ui.text(this, "Android doesn't let a launcher switch the system panel off. When the Samsung panel opens over the home screen, "
+                + "the launcher closes it right away and shows the glass panel. Swiping down anywhere on the home screen always opens the glass panel. "
+                + "This relies on the EXPAND_STATUS_BAR permission and works on Android 10; newer Android versions may block it.", 12.5f, p.text2, false);
+        n.setPadding(p.dp(8), p.dp(10), p.dp(8), 0);
+        n.setLineSpacing(p.dp(2), 1f);
+        b.addView(n);
+    }
+
     private void pagePrivacy(LinearLayout b) {
+        LinearLayout lk = card(b);
+        int locked = AppLock.count(this);
+        row(lk, R.drawable.ic_lock, "App lock PIN", AppLock.hasPin(this) ? "Tap to change your PIN" : "Not set — long-press an app, then “Lock app”", chevron(), v -> {
+            Runnable create = () -> PinDialog.create(this, p, () -> { Ui.toast(this, "PIN saved"); render(false); });
+            if (AppLock.hasPin(this)) PinDialog.verify(this, p, "Enter current PIN", create); else create.run();
+        });
+        row(lk, R.drawable.ic_unlock, "Locked apps", locked + (locked == 1 ? " app" : " apps") + (locked > 0 ? " · tap to unlock all" : ""), locked > 0 ? chevron() : null,
+                locked > 0 ? v -> PinDialog.verify(this, p, "Unlock all apps", () -> { AppLock.unlockAll(this); render(false); }) : null);
+
         LinearLayout c = card(b);
         row(c, R.drawable.ic_home, "Default Home app", Sys.isDefaultHome(this) ? "Granted" : "Not granted", chevron(), v -> Sys.requestDefaultHome(this, 21));
         row(c, R.drawable.ic_bell, "Notification access", Sys.notificationAccess(this) ? "Granted" : "Not granted", chevron(), v -> Sys.requestNotificationAccess(this));

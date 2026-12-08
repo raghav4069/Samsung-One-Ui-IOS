@@ -24,6 +24,15 @@ final class Prefs {
     static boolean hideStatusBar(Context c) { return sp(c).getBoolean("hideStatus", false); }
     static void setHideStatusBar(Context c, boolean v) { sp(c).edit().putBoolean("hideStatus", v).apply(); }
 
+    /** 0 = Apple style (default): home indicator, swipe up to go home, edge-swipe back. 1 = Classic Android. */
+    static int navStyle(Context c) { return sp(c).getInt("navStyle", 0); }
+    static void setNavStyle(Context c, int v) { sp(c).edit().putInt("navStyle", v).apply(); }
+    static boolean appleNav(Context c) { return navStyle(c) == 0; }
+
+    /** When on, pulling down the system (Samsung) panel is swapped for the glass panel. */
+    static boolean replaceShade(Context c) { return sp(c).getBoolean("replaceShade", true); }
+    static void setReplaceShade(Context c, boolean v) { sp(c).edit().putBoolean("replaceShade", v).apply(); }
+
     static boolean setupDone(Context c) { return sp(c).getBoolean("setupDone", false); }
     static void setSetupDone(Context c, boolean v) { sp(c).edit().putBoolean("setupDone", v).apply(); }
 

@@ -15,6 +15,21 @@ import android.provider.Settings;
 final class Sys {
     private Sys() {}
 
+    /**
+     * Pulls the system notification shade back up (needs the EXPAND_STATUS_BAR permission, declared in the manifest).
+     * Reflection on a greylisted method — fine on Android 10, and it simply returns false where it is blocked.
+     */
+    static boolean collapseSystemShade(Context c) {
+        try {
+            Object sbm = c.getSystemService("statusbar");
+            if (sbm == null) return false;
+            Class.forName("android.app.StatusBarManager").getMethod("collapsePanels").invoke(sbm);
+            return true;
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
     /** Opens a system screen; falls back to the main Settings app if this device lacks it. */
     static boolean open(Context c, Intent i) {
         try {

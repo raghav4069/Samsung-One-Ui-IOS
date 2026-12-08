@@ -13,10 +13,9 @@ import android.view.Gravity;
 import android.view.GestureDetector;
 import android.view.MotionEvent;
 import android.view.View;
-import android.view.WindowInsets;
+import android.view.HapticFeedbackConstants;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
-import android.widget.PopupMenu;
 import android.widget.TextClock;
 import android.widget.TextView;
 
@@ -39,6 +38,11 @@ public class MainActivity extends Activity implements AppHost {
     private GestureDetector gestures;
     private boolean swipeDone;
     private int insetTop, insetBottom;
+    private boolean resumed;
+    private int navBuilt;
+    // Apple-style navigation
+    private FrameLayout navZone;
+    private View navPill, edgeZone;
 
     private final Runnable notifListener = this::updateNotifSummary;
 
@@ -53,6 +57,7 @@ public class MainActivity extends Activity implements AppHost {
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         p = Palette.of(this);
+        navBuilt = Prefs.navStyle(this);
         repo = AppRepository.get(this);
         applySystemUi();
         buildUi();
@@ -91,8 +96,15 @@ public class MainActivity extends Activity implements AppHost {
         panel.closeNow();
     }
 
+    @Override protected void onPause() {
+        resumed = false;
+        super.onPause();
+    }
+
     @Override protected void onResume() {
         super.onResume();
+        resumed = true;
+        if (navBuilt != Prefs.navStyle(this)) { recreate(); return; } // navigation style changed in Settings
         applySystemUi();
         updateNotifSummary();
     }
@@ -108,7 +120,18 @@ public class MainActivity extends Activity implements AppHost {
 
     @Override public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
-        if (hasFocus) applySystemUi();
+        if (hasFocus) { applySystemUi(); return; }
+        // Focus vanished while we are still on screen and no dialog of ours is up: that is what happens when
+        // the Samsung notification shade is pulled down. Push it back up and show the glass panel instead.
+        if (resumed && Prefs.replaceShade(this) && !GlassSheet.active()) root.postDelayed(this::swapSystemShade, 120);
+    }
+
+    private void swapSystemShade() {
+        if (!resumed || hasWindowFocus() || GlassSheet.active()) return;
+        if (Sys.collapseSystemShade(this)) {
+            if (drawer.isOpen()) drawer.close();
+            if (!panel.isOpen()) panel.open();
+        }
     }
 
     @Override public void onConfigurationChanged(android.content.res.Configuration c) {
@@ -135,6 +158,8 @@ public class MainActivity extends Activity implements AppHost {
                 | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
                 | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION;
         if (Prefs.hideStatusBar(this)) f |= View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY;
+        // Apple navigation: no Android buttons on home, the glass home indicator takes over.
+        if (Prefs.appleNav(this)) f |= View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY;
         getWindow().getDecorView().setSystemUiVisibility(f);
         getWindow().setStatusBarColor(0);
         getWindow().setNavigationBarColor(0);
@@ -267,13 +292,83 @@ public class MainActivity extends Activity implements AppHost {
             }
         });
 
+        if (Prefs.appleNav(this)) buildAppleNav();
+
         setContentView(root);
         applyInsets();
         root.requestApplyInsets();
     }
 
+    // ------------------------------------------------------------ Apple navigation
+
+    /** Glass home indicator (swipe up = home / app library) and a left-edge swipe that goes back. */
+    private void buildAppleNav() {
+        navZone = new FrameLayout(this);
+        navPill = new View(this);
+        navPill.setBackground(p.fill(0xE6FFFFFF, 3));
+        navZone.addView(navPill, new FrameLayout.LayoutParams(p.dp(134), p.dp(5), Gravity.CENTER_HORIZONTAL | Gravity.BOTTOM));
+        navZone.setContentDescription("Home indicator. Swipe up to go home");
+        navZone.setOnTouchListener(new View.OnTouchListener() {
+            float y0; boolean fired;
+            @Override public boolean onTouch(View v, MotionEvent e) {
+                switch (e.getActionMasked()) {
+                    case MotionEvent.ACTION_DOWN:
+                        y0 = e.getRawY(); fired = false;
+                        navPill.animate().scaleX(1.12f).setDuration(120).start();
+                        return true;
+                    case MotionEvent.ACTION_MOVE: {
+                        float dy = y0 - e.getRawY();
+                        navPill.setTranslationY(-Math.max(0, Math.min(dy, p.dp(24))) * 0.5f);
+                        if (!fired && dy > p.dp(44)) { fired = true; v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY); appleHomeSwipe(); }
+                        return true;
+                    }
+                    case MotionEvent.ACTION_UP:
+                    case MotionEvent.ACTION_CANCEL:
+                        navPill.animate().translationY(0).scaleX(1f).setDuration(180).start();
+                        return true;
+                }
+                return false;
+            }
+        });
+        root.addView(navZone, new FrameLayout.LayoutParams(-1, p.dp(28), Gravity.BOTTOM));
+
+        edgeZone = new View(this);
+        edgeZone.setVisibility(View.GONE);
+        edgeZone.setOnTouchListener(new View.OnTouchListener() {
+            float x0; boolean fired;
+            @Override public boolean onTouch(View v, MotionEvent e) {
+                switch (e.getActionMasked()) {
+                    case MotionEvent.ACTION_DOWN: x0 = e.getRawX(); fired = false; return true;
+                    case MotionEvent.ACTION_MOVE:
+                        if (!fired && e.getRawX() - x0 > p.dp(64)) { fired = true; v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY); onBackPressed(); }
+                        return true;
+                }
+                return true;
+            }
+        });
+        FrameLayout.LayoutParams el = new FrameLayout.LayoutParams(p.dp(18), -1, Gravity.START);
+        el.topMargin = p.dp(90);
+        el.bottomMargin = p.dp(60);
+        root.addView(edgeZone, el);
+    }
+
+    /** Swipe up on the indicator: close whatever is open, otherwise open the app library. */
+    private void appleHomeSwipe() {
+        if (panel.isOpen() || drawer.isOpen()) { panel.close(); drawer.close(); }
+        else drawer.open(false);
+    }
+
     private void applyInsets() {
-        home.setPadding(p.dp(20), insetTop + p.dp(28), p.dp(20), insetBottom + p.dp(14));
+        boolean apple = Prefs.appleNav(this);
+        home.setPadding(p.dp(20), insetTop + p.dp(28), p.dp(20), insetBottom + p.dp(apple ? 30 : 14));
+        if (navZone != null) {
+            FrameLayout.LayoutParams zl = (FrameLayout.LayoutParams) navZone.getLayoutParams();
+            zl.height = insetBottom + p.dp(28);
+            navZone.setLayoutParams(zl);
+            FrameLayout.LayoutParams pl = (FrameLayout.LayoutParams) navPill.getLayoutParams();
+            pl.bottomMargin = insetBottom + p.dp(8);
+            navPill.setLayoutParams(pl);
+        }
         drawer.setInsets(insetTop, insetBottom);
         panel.setInsets(insetTop, insetBottom);
     }
@@ -281,6 +376,8 @@ public class MainActivity extends Activity implements AppHost {
     /** Depth effect: home recedes while an overlay is open. */
     private void overlayChanged() {
         boolean any = drawer.isOpen() || panel.isOpen();
+        if (navPill != null) navPill.setBackground(p.fill(any && !p.dark ? 0xB3000000 : 0xE6FFFFFF, 3));
+        if (edgeZone != null) edgeZone.setVisibility(any ? View.VISIBLE : View.GONE);
         home.animate().alpha(any ? 0.0f : 1f).scaleX(any ? 0.94f : 1f).scaleY(any ? 0.94f : 1f).setDuration(260).start();
     }
 
@@ -350,33 +447,53 @@ public class MainActivity extends Activity implements AppHost {
     // ------------------------------------------------------------ AppHost
 
     @Override public void launch(AppEntry e, View source) {
+        if (AppLock.isLocked(this, e.pkg)) {
+            PinDialog.verify(this, p, "Unlock " + e.label, () -> launchNow(e, source));
+            return;
+        }
+        launchNow(e, source);
+    }
+
+    private void launchNow(AppEntry e, View source) {
         if (repo.launch(this, e, source)) {
             if (drawer.isOpen()) drawer.postDelayed(drawer::close, 350);
         }
     }
 
+    /** Long-press menu — a frosted glass sheet with the app's quick actions. */
     @Override public void showMenu(AppEntry e, View source) {
-        PopupMenu m = new PopupMenu(this, source);
         boolean fav = repo.isFav(e.key);
-        m.getMenu().add(0, 1, 0, fav ? "Remove from home" : "Pin to home");
-        m.getMenu().add(0, 2, 1, "App info");
-        if (!e.system) m.getMenu().add(0, 3, 2, "Uninstall");
-        m.setOnMenuItemClickListener(item -> {
-            switch (item.getItemId()) {
-                case 1:
-                    boolean ok = repo.toggleFav(e.key);
-                    if (!fav && !ok) Ui.toast(this, "Home is full (8 apps) — remove one first");
-                    onAppsChanged();
-                    break;
-                case 2:
-                    Sys.open(this, new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + e.pkg)));
-                    break;
-                case 3:
-                    Sys.open(this, new Intent(Intent.ACTION_DELETE, Uri.parse("package:" + e.pkg)));
-                    break;
-            }
-            return true;
+        boolean locked = AppLock.isLocked(this, e.pkg);
+        GlassSheet s = new GlassSheet(this, p, false, insetBottom);
+        s.header(e.drawable(getResources()), e.label, locked ? "App lock is on" : e.system ? "System app" : "Installed app");
+        s.action(R.drawable.ic_apps, "Open", false, () -> launch(e, source));
+        s.action(R.drawable.ic_home, fav ? "Remove from home" : "Pin to home", false, () -> {
+            boolean ok = repo.toggleFav(e.key);
+            if (!fav && !ok) Ui.toast(this, "Home is full (8 apps) — remove one first");
+            onAppsChanged();
         });
-        m.show();
+        s.action(locked ? R.drawable.ic_unlock : R.drawable.ic_lock, locked ? "Unlock app" : "Lock app", false, () -> toggleLock(e, locked));
+        s.action(R.drawable.ic_info, "App info", false, () ->
+                Sys.open(this, new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + e.pkg))));
+        if (!e.system) s.action(R.drawable.ic_close, "Uninstall", true, () ->
+                Sys.open(this, new Intent(Intent.ACTION_DELETE, Uri.parse("package:" + e.pkg))));
+        s.show();
+    }
+
+    private void toggleLock(AppEntry e, boolean locked) {
+        if (locked) {
+            PinDialog.verify(this, p, "Unlock " + e.label, () -> {
+                AppLock.setLocked(this, e.pkg, false);
+                onAppsChanged();
+                Ui.toast(this, e.label + " unlocked");
+            });
+            return;
+        }
+        Runnable lock = () -> {
+            AppLock.setLocked(this, e.pkg, true);
+            onAppsChanged();
+            Ui.toast(this, e.label + " is locked — it asks for your PIN");
+        };
+        if (AppLock.hasPin(this)) lock.run(); else PinDialog.create(this, p, lock);
     }
 }

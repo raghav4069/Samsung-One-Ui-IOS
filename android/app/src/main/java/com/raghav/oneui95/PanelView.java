@@ -493,6 +493,10 @@ final class PanelView extends FrameLayout {
         CharSequence title = n.extras.getCharSequence(Notification.EXTRA_TITLE);
         CharSequence body = n.extras.getCharSequence(Notification.EXTRA_BIG_TEXT);
         if (body == null || body.length() == 0) body = n.extras.getCharSequence(Notification.EXTRA_TEXT);
+        if (AppLock.isLocked(act, sbn.getPackageName())) { // locked app: hide what the notification says
+            title = "Locked app";
+            body = "Unlock with your PIN to view";
+        }
 
         LinearLayout item = new LinearLayout(act);
         item.setPadding(p.dp(14), p.dp(12), p.dp(14), p.dp(12));
@@ -567,6 +571,14 @@ final class PanelView extends FrameLayout {
     }
 
     private void openNotification(StatusBarNotification sbn) {
+        if (AppLock.isLocked(act, sbn.getPackageName())) {
+            PinDialog.verify(act, p, "Unlock app", () -> openNotificationNow(sbn));
+            return;
+        }
+        openNotificationNow(sbn);
+    }
+
+    private void openNotificationNow(StatusBarNotification sbn) {
         PendingIntent pi = sbn.getNotification().contentIntent;
         if (pi == null) { Ui.toast(act, "This notification has no action"); return; }
         try {
