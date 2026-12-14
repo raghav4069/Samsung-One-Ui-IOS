@@ -394,7 +394,7 @@ public class MainActivity extends Activity implements AppHost {
             onAppsChanged();
             dialog.dismiss();
         });
-        addAppMenuRow(sheet, "Hide app", "Remove it from this launcher's app drawer", R.drawable.ic_eye, () -> {
+        addAppMenuRow(sheet, "Hide app", "Remove it from this launcher's app drawer", R.drawable.ic_apps, () -> {
             List<String> hidden = Prefs.list(this, "hidden");
             if (!hidden.contains(e.pkg)) hidden.add(e.pkg);
             Prefs.putList(this, "hidden", hidden);
