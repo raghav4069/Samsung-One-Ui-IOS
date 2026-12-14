@@ -80,6 +80,8 @@ final class AppRepository {
             if (ai == null || !ai.exported && !ai.packageName.equals(ctx.getPackageName())) continue;
             // Hide only the HOME activity itself; Settings (our other launcher activity) stays visible.
             if (ai.packageName.equals(ctx.getPackageName()) && ai.name.equals(MainActivity.class.getName())) continue;
+            // Hidden apps are removed from this launcher's drawer; they remain installed.
+            if (Prefs.list(ctx, "hidden").contains(ai.packageName)) continue;
             String label;
             try { label = ri.loadLabel(pm).toString(); } catch (Exception e) { label = ai.packageName; }
             Bitmap icon;
