@@ -25,6 +25,9 @@ import android.widget.SeekBar;
 import android.widget.Switch;
 import android.widget.TextView;
 
+import java.util.ArrayList;
+import java.util.List;
+
 /**
  * One UI-style Settings inside the launcher. A control is only a real control where Android 10
  * lets a normal app change that setting; everything else opens the official system screen.
