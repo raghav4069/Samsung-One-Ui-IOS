@@ -8,10 +8,10 @@ android {
 
     defaultConfig {
         applicationId 'com.raghav.oneui95'
-        minSdk 26          // Galaxy J8 runs Android 10 (API 29)
-        targetSdk 29       // matches the J8: no scoped-storage / package-visibility surprises
-        versionCode 2
-        versionName '2.0'
+        minSdk 26
+        targetSdk 29
+        versionCode 3
+        versionName '2.1'
     }
 
     buildTypes {
@@ -29,4 +29,4 @@ android {
         abortOnError false
     }
 }
-// No third-party dependencies on purpose: only the Android framework is used.
+// Android-framework-only native launcher, kept lightweight for the Galaxy J8.
