@@ -1,6 +1,7 @@
 package com.raghav.oneui95;
 
 import android.app.Activity;
+import android.app.Dialog;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
@@ -10,6 +11,8 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.provider.Settings;
 import android.view.Gravity;
+import android.view.Window;
+import android.view.WindowManager;
 import android.view.GestureDetector;
 import android.view.MotionEvent;
 import android.view.View;
@@ -356,27 +359,103 @@ public class MainActivity extends Activity implements AppHost {
     }
 
     @Override public void showMenu(AppEntry e, View source) {
-        PopupMenu m = new PopupMenu(this, source);
+        final Dialog dialog = new Dialog(this);
+        LinearLayout sheet = new LinearLayout(this);
+        sheet.setOrientation(LinearLayout.VERTICAL);
+        sheet.setPadding(p.dp(18), p.dp(18), p.dp(18), p.dp(20));
+        sheet.setBackground(p.glass(30));
+        sheet.setElevation(p.dp(18));
+
+        LinearLayout header = new LinearLayout(this);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        header.setPadding(p.dp(4), p.dp(2), p.dp(4), p.dp(14));
+        android.widget.ImageView appIcon = new android.widget.ImageView(this);
+        appIcon.setImageDrawable(e.drawable(getResources()));
+        header.addView(appIcon, new LinearLayout.LayoutParams(p.dp(52), p.dp(52)));
+        LinearLayout titleBox = new LinearLayout(this);
+        titleBox.setOrientation(LinearLayout.VERTICAL);
+        TextView title = Ui.text(this, e.label, 17, p.text, true);
+        TextView subtitle = Ui.text(this, "App options", 12, p.text2, false);
+        titleBox.addView(title);
+        titleBox.addView(subtitle);
+        LinearLayout.LayoutParams titleLp = new LinearLayout.LayoutParams(0, -2, 1f);
+        titleLp.leftMargin = p.dp(14);
+        header.addView(titleBox, titleLp);
+        sheet.addView(header);
+
+        View line = new View(this);
+        line.setBackgroundColor(p.divider);
+        sheet.addView(line, new LinearLayout.LayoutParams(-1, p.dp(1)));
+
         boolean fav = repo.isFav(e.key);
-        m.getMenu().add(0, 1, 0, fav ? "Remove from home" : "Pin to home");
-        m.getMenu().add(0, 2, 1, "App info");
-        if (!e.system) m.getMenu().add(0, 3, 2, "Uninstall");
-        m.setOnMenuItemClickListener(item -> {
-            switch (item.getItemId()) {
-                case 1:
-                    boolean ok = repo.toggleFav(e.key);
-                    if (!fav && !ok) Ui.toast(this, "Home is full (8 apps) — remove one first");
-                    onAppsChanged();
-                    break;
-                case 2:
-                    Sys.open(this, new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + e.pkg)));
-                    break;
-                case 3:
-                    Sys.open(this, new Intent(Intent.ACTION_DELETE, Uri.parse("package:" + e.pkg)));
-                    break;
-            }
-            return true;
+        addAppMenuRow(sheet, fav ? "Remove from home" : "Add to home", "Pin this app to your home screen", R.drawable.ic_home, () -> {
+            boolean ok = repo.toggleFav(e.key);
+            if (!fav && !ok) Ui.toast(this, "Home is full (8 apps) — remove one first");
+            onAppsChanged();
+            dialog.dismiss();
         });
-        m.show();
+        addAppMenuRow(sheet, "Hide app", "Remove it from this launcher's app drawer", R.drawable.ic_eye, () -> {
+            List<String> hidden = Prefs.list(this, "hidden");
+            if (!hidden.contains(e.pkg)) hidden.add(e.pkg);
+            Prefs.putList(this, "hidden", hidden);
+            repo.reload();
+            dialog.dismiss();
+        });
+        addAppMenuRow(sheet, "Lock app", "App locking is not active in this build", R.drawable.ic_lock, () -> {
+            Ui.toast(this, "App lock needs a separate secure lock feature; this option is not active yet.");
+            dialog.dismiss();
+        });
+        addAppMenuRow(sheet, "App info", "Permissions, storage and notifications", R.drawable.ic_info, () -> {
+            Sys.open(this, new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + e.pkg)));
+            dialog.dismiss();
+        });
+        if (!e.system) addAppMenuRow(sheet, "Uninstall", "Remove this app from the phone", R.drawable.ic_settings, () -> {
+            Sys.open(this, new Intent(Intent.ACTION_DELETE, Uri.parse("package:" + e.pkg)));
+            dialog.dismiss();
+        });
+
+        dialog.setContentView(sheet);
+        Window w = dialog.getWindow();
+        if (w != null) {
+            w.setBackgroundDrawableResource(android.R.color.transparent);
+            w.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
+            WindowManager.LayoutParams a = w.getAttributes();
+            a.gravity = Gravity.BOTTOM;
+            a.width = (int)(getResources().getDisplayMetrics().widthPixels * 0.90f);
+            a.height = WindowManager.LayoutParams.WRAP_CONTENT;
+            a.dimAmount = 0.58f;
+            w.setAttributes(a);
+            w.setWindowAnimations(android.R.style.Animation_InputMethod);
+        }
+        dialog.show();
+        if (w != null) {
+            w.setLayout((int)(getResources().getDisplayMetrics().widthPixels * 0.90f),
+                    WindowManager.LayoutParams.WRAP_CONTENT);
+            WindowManager.LayoutParams a = w.getAttributes();
+            a.gravity = Gravity.BOTTOM;
+            a.y = p.dp(18);
+            w.setAttributes(a);
+        }
+    }
+
+    private void addAppMenuRow(LinearLayout parent, String label, String hint, int icon, Runnable action) {
+        LinearLayout row = new LinearLayout(this);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(p.dp(8), p.dp(12), p.dp(8), p.dp(12));
+        android.widget.FrameLayout iconBox = new android.widget.FrameLayout(this);
+        iconBox.setBackground(p.fill(p.chip, 14));
+        iconBox.addView(Ui.icon(this, icon, p.text, 21),
+                new android.widget.FrameLayout.LayoutParams(p.dp(21), p.dp(21), Gravity.CENTER));
+        row.addView(iconBox, new LinearLayout.LayoutParams(p.dp(42), p.dp(42)));
+        LinearLayout tx = new LinearLayout(this);
+        tx.setOrientation(LinearLayout.VERTICAL);
+        tx.addView(Ui.text(this, label, 15, p.text, true));
+        tx.addView(Ui.text(this, hint, 11.5f, p.text2, false));
+        LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(0, -2, 1f);
+        tl.leftMargin = p.dp(12);
+        row.addView(tx, tl);
+        row.setOnClickListener(v -> action.run());
+        Ui.press(row);
+        parent.addView(row, new LinearLayout.LayoutParams(-1, -2));
     }
 }
