@@ -7,7 +7,7 @@ import android.graphics.drawable.GradientDrawable;
 
 /** Light/dark + accent colours and the frosted-glass drawables used everywhere. */
 final class Palette {
-    static final int[] ACCENTS = {0xFF3E91FF, 0xFF0A84FF, 0xFF5AC8FA, 0xFF5E7CE2, 0xFFFFFFFF};
+    static final int[] ACCENTS = {0xFF007AFF, 0xFF0A84FF, 0xFF5AC8FA, 0xFF5E7CE2, 0xFFFFFFFF};
     static final String[] ACCENT_NAMES = {"Samsung Blue", "Azure", "Sky", "Indigo", "White"};
 
     final Context ctx;
@@ -35,8 +35,8 @@ final class Palette {
         divider = dark ? 0x1FFFFFFF : 0x14000000;
         chip = dark ? 0x26FFFFFF : 0x14000000;
         scrim = dark ? 0x73000000 : 0x40FFFFFF;
-        glassA = dark ? 0xC7222A3A : 0xE6FFFFFF;
-        glassB = dark ? 0xC7121823 : 0xD9E9EEF7;
+        glassA = dark ? 0xB8222A3A : 0xCCFFFFFF;
+        glassB = dark ? 0xA8121823 : 0xB8E9EEF7;
         stroke = dark ? 0x33FFFFFF : 0xB3FFFFFF;
     }
 
