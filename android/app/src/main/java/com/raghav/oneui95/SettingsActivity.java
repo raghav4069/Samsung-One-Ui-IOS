@@ -330,6 +330,27 @@ public class SettingsActivity extends Activity {
                 v -> Sys.open(this, Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS));
         row(c, R.drawable.ic_home, "Home app", Sys.isDefaultHome(this) ? "One UI 9.5 Glass is your Home app" : "Not default yet — tap to choose",
                 chevron(), v -> Sys.requestDefaultHome(this, 21));
+
+        List<String> hidden = Prefs.list(this, "hidden");
+        if (!hidden.isEmpty()) {
+            LinearLayout hc = card(b);
+            row(hc, R.drawable.ic_apps, "Hidden apps", hidden.size() + " hidden from this drawer", null, null);
+            for (String pkg : new ArrayList<>(hidden)) {
+                String label = pkg;
+                try {
+                    android.content.pm.ApplicationInfo ai = getPackageManager().getApplicationInfo(pkg, 0);
+                    label = getPackageManager().getApplicationLabel(ai).toString();
+                } catch (Exception ignored) { }
+                final String hiddenPkg = pkg;
+                row(hc, R.drawable.ic_apps, label, pkg + " · tap to show again", chevron(), v -> {
+                    List<String> current = Prefs.list(this, "hidden");
+                    current.remove(hiddenPkg);
+                    Prefs.putList(this, "hidden", current);
+                    AppRepository.get(this).reload();
+                    render(false);
+                });
+            }
+        }
         row(card(b), R.drawable.ic_check, "Run setup again", "Review permissions and appearance", chevron(), v -> {
             Prefs.setSetupDone(this, false);
             startActivity(new Intent(this, SetupActivity.class));
